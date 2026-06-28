@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Атомный Реквием: Финал ВВЭР</title>
+    <style>
+        body {
+            background: radial-gradient(circle, #0c0414, #000000);
+            color: #a877f5;
+            font-family: 'Courier New', monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+        .control-panel {
+            text-align: center;
+            border: 2px solid #5d359c;
+            padding: 60px;
+            border-radius: 8px;
+            width: 540px;
+            box-shadow: 0 0 80px rgba(93, 53, 156, 0.2);
+            background: rgba(2, 1, 5, 0.98);
+        }
+        h1 {
+            font-size: 2em;
+            margin: 0 0 15px 0;
+            color: #ffffff;
+            text-shadow: 0 0 30px rgba(168, 119, 245, 0.6);
+            letter-spacing: 3px;
+        }
+        .status-text {
+            color: #ff3355;
+            font-size: 1em;
+            margin-bottom: 45px;
+            text-transform: uppercase;
+            font-weight: bold;
+            letter-spacing: 2px;
+            text-shadow: 0 0 15px rgba(255, 51, 85, 0.4);
+        }
+        button {
+            background: #23113d;
+            color: #a877f5;
+            border: 1px solid #a877f5;
+            padding: 22px 50px;
+            font-size: 1.2em;
+            font-weight: bold;
+            font-family: inherit;
+            cursor: pointer;
+            box-shadow: 0 0 30px rgba(168, 119, 245, 0.2);
+            transition: all 0.4s ease;
+            letter-spacing: 1px;
+        }
+        button:hover {
+            background: #ffffff;
+            color: #000000;
+            border-color: #ffffff;
+            box-shadow: 0 0 60px #ffffff;
+        }
+    </style>
+</head>
+<body>
+
+<div class="control-panel">
+    <h1>АТОМНЫЙ РЕКВИЕМ</h1>
+    <div class="status-text" id="panelStatus">Стержни опущены. Цепная реакция затихает...</div>
+    <button id="finalBtn">АКТИВИРОВАТЬ РЕЖИМ ВЕЧНОЙ СКОРБИ</button>
+</div>
+
+<script>
+let ctx = null;
+let timerId = null;
+let isPlaying = false;
+let baseTempo = 88; // Исходный трагический темп
+let step = 0;
+let nextTime = 0.0;
+
+// ПОЛНОСТЬЮ ЗАПОЛНЕНО: Глубокая 32-шаговая трагическая тема (Ре-минор)
+const sadPattern = [
+    58, 62, 65, 69, 67, 67, 65, 62, 
+    57, 60, 64, 67, 65, 65, 64, 60, 
+    55, 58, 62, 65, 64, 64, 62, 58, 
+    53, 57, 60, 64, 62, 60, 58, 57  
+];
+
+// ПОЛНОСТЬЮ ЗАПОЛНЕНО: Мощная басовая линия
+const bassPattern = [
+    50,  0, 50,  0, 47,  0, 47,  0, 
+    45,  0, 45,  0, 41,  0, 41,  0, 
+    43,  0, 43,  0, 38,  0, 38,  0, 
+    36,  0, 36,  0, 35,  0, 33,  0  
+];
+
+function playSadVoice(time, freq, duration) {
+    let osc1 = ctx.createOscillator();       
+    let osc2 = ctx.createOscillator();       
+    let oscSub = ctx.createOscillator();    
+    let mainGain = ctx.createGain();         
+    let filter = ctx.createBiquadFilter();   
+    let delayNode = ctx.createDelay();       
+    let delayGain = ctx.createGain();       
+    let panner = ctx.createStereoPanner();   
+    let compressor = ctx.createDynamicsCompressor(); 
+    let masterGain = ctx.createGain();       
+
+    osc1.type = 'sawtooth';
+    osc2.type = 'sawtooth';
+    oscSub.type = 'triangle';
+
+    osc1.detune.setValueAtTime(-18, time);
+    osc2.detune.setValueAtTime(18, time);
+
+    osc1.frequency.setValueAtTime(freq, time);
+    osc2.frequency.setValueAtTime(freq, time);
+    oscSub.frequency.setValueAtTime(freq / 2, time);
+
+    // Легкое скольжение частоты вниз (эффект угасания БЕЗ потери узнаваемости)
+    osc1.frequency.linearRampToValueAtTime(freq * 0.99, time + duration);
+    osc2.frequency.linearRampToValueAtTime(freq * 0.99, time + duration);
+
+    mainGain.gain.setValueAtTime(0, time);
+    mainGain.gain.linearRampToValueAtTime(0.12, time + 0.08); 
+    mainGain.gain.exponentialRampToValueAtTime(0.001, time + duration);
+
+    // ИСПРАВЛЕНО: Фильтр больше не занижается до неузнаваемости. 
+    // Срез держится высоко на 1600 Гц — звук чистый, открытый и плачущий!
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(2400, time);
+    filter.frequency.linearRampToValueAtTime(1600, time + duration);
+    filter.Q.setValueAtTime(5, time);
+
+    // Пространственное эхо пустого атомного зала
+    delayNode.delayTime.setValueAtTime(0.4, time);
+    delayGain.gain.setValueAtTime(0.35, time);
+    panner.pan.setValueAtTime(Math.sin(time) * 0.3, time); 
+
+    osc1.connect(filter);
+    osc2.connect(filter);
+    oscSub.connect(filter);
+    filter.connect(mainGain);
+
+    mainGain.connect(delayNode);
+    delayNode.connect(delayGain);
+    delayGain.connect(delayNode);
+    delayGain.connect(panner);
+
+    mainGain.connect(panner);
+    panner.connect(compressor);
+    compressor.connect(masterGain);
+    masterGain.connect(ctx.destination);
+
+    osc1.start(time);
+    osc2.start(time);
+    oscSub.start(time);
+    osc1.stop(time + duration);
+    osc2.stop(time + duration);
+    oscSub.stop(time + duration);
+}
+
+function playFuneralBass(time, freq, duration) {
+    let osc = ctx.createOscillator();
+    let gain = ctx.createGain();
+    let lp = ctx.createBiquadFilter();
+
+    osc.type = 'square'; 
+    osc.frequency.setValueAtTime(freq, time);
+
+    gain.gain.setValueAtTime(0, time);
+    gain.gain.linearRampToValueAtTime(0.18, time + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + duration);
+
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(140, time);
+
+    osc.connect(lp);
+    lp.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(time);
+    osc.stop(time + duration);
+}
+
+function playGravePulse(time) {
+    let osc = ctx.createOscillator();
+    let gain = ctx.createGain();
+    osc.frequency.setValueAtTime(65, time);
+    osc.frequency.exponentialRampToValueAtTime(10, time + 0.35);
+    gain.gain.setValueAtTime(0.9, time);
+    gain.gain.exponentialRampToValueAtTime(0.01, time + 0.35);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(time);
+    osc.stop(time + 0.36);
+}
+
+function scheduler() {
+    while (nextTime < ctx.currentTime + 0.1) {
+        let idx = step % 32;
+        
+        // ДОРАБОТАНО ЗАМЕДЛЕНИЕ РИТМА: На последних 8 шагах такта темп плавно падает
+        // Мелодия замедляется физически, но ноты звучат гордо, чисто и узнаваемо!
+        let currentTempo = baseTempo;
+        if (idx >= 24) {
+            let slowdownFactor = (idx - 23) * 3.5; // Плавное падение BPM к концу
+            currentTempo = baseTempo - slowdownFactor; 
+        }
+
+        let beatLen = 60.0 / currentTempo;
+        let stepLen = beatLen * 0.5; 
+        
+        let note = sadPattern[idx];
+        let bNote = bassPattern[idx];
+        
+        if (note > 0) {
+            let f = 440 * Math.pow(2, (note - 69) / 12);
+            playSadVoice(nextTime, f, stepLen * 1.6); 
+        }
+        
+        if (bNote > 0) {
+            let bf = 440 * Math.pow(2, (bNote - 69) / 12);
+            playFuneralBass(nextTime, bf, stepLen * 0.95);
+        }
+        
+        if (idx % 4 === 0) { 
+            playGravePulse(nextTime);
+        }
+        
+        nextTime += stepLen; 
+        step++;
+    }
+    timerId = setTimeout(scheduler, 25);
+}
+
+document.getElementById('finalBtn').addEventListener('click', () => {
+    if (!isPlaying) {
+        if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === 'suspended') ctx.resume();
+        
+        step = 0;
+        nextTime = ctx.currentTime;
+        scheduler();
+        
+        document.getElementById('finalBtn').innerText = "ОСТАНОВИТЬ РЕКВИЕМ";
+        document.getElementById('finalBtn').style.background = "#ffffff";
+        document.getElementById('finalBtn').style.color = "#000000";
+        document.getElementById('panelStatus').innerText = "РЕАКЦИЯ ЗАВЕРШЕНА. ВЕЧНЫЙ ХОЛОД АКТИВНОЙ ЗОНЫ... ⏳";
+        isPlaying = true;
+    } else {
+        clearTimeout(timerId);
+        document.getElementById('finalBtn').innerText = "АКТИВИРОВАТЬ РЕЖИМ ВЕЧНОЙ СКОРБИ";
+        document.getElementById('finalBtn').style.background = "#23113d";
+        document.getElementById('finalBtn').style.color = "#a877f5";
+        document.getElementById('panelStatus').innerText = "Конец эпохи. Стержни опущены навсегда.";
+        isPlaying = false;
+    }
+});
+</script>
+</body>
+</html>
